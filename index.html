@@ -1,0 +1,1357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Roam — Budget Travel Planner</title>
+
+<!-- Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+<!-- Leaflet -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<style>
+:root {
+  --cream: #F7F3EE;
+  --warm-white: #FDFAF6;
+  --sand: #E8DDD0;
+  --terracotta: #C8633A;
+  --terracotta-light: #E07B50;
+  --forest: #2D4A3E;
+  --forest-light: #3D6456;
+  --gold: #D4A847;
+  --ink: #1A1A1A;
+  --ink-soft: #4A4540;
+  --ink-muted: #8B8480;
+  --card-bg: #FFFFFF;
+  --border: rgba(0,0,0,0.07);
+  --shadow-sm: 0 2px 12px rgba(0,0,0,0.06);
+  --shadow-md: 0 8px 32px rgba(0,0,0,0.10);
+  --shadow-lg: 0 20px 60px rgba(0,0,0,0.12);
+  --radius: 16px;
+  --radius-sm: 10px;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: var(--cream);
+  color: var(--ink);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── NOISE TEXTURE OVERLAY ── */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events: none; z-index: 9999; opacity: 0.4;
+}
+
+/* ── NAV ── */
+nav {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 18px 40px;
+  background: rgba(247, 243, 238, 0.85);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+}
+.nav-logo {
+  font-family: 'Playfair Display', serif;
+  font-size: 1.5rem; font-weight: 900;
+  color: var(--forest);
+  letter-spacing: -0.5px;
+}
+.nav-logo span { color: var(--terracotta); }
+.nav-tagline {
+  font-size: 0.75rem; font-weight: 400;
+  color: var(--ink-muted); letter-spacing: 0.08em; text-transform: uppercase;
+}
+
+/* ── HERO ── */
+.hero {
+  padding: 120px 40px 60px;
+  max-width: 900px; margin: 0 auto;
+  text-align: center;
+}
+.hero-eyebrow {
+  display: inline-block;
+  font-size: 0.72rem; font-weight: 600;
+  letter-spacing: 0.15em; text-transform: uppercase;
+  color: var(--terracotta);
+  background: rgba(200, 99, 58, 0.1);
+  padding: 5px 14px; border-radius: 20px;
+  margin-bottom: 20px;
+}
+.hero h1 {
+  font-family: 'Playfair Display', serif;
+  font-size: clamp(2.4rem, 6vw, 4.2rem);
+  font-weight: 900; line-height: 1.1;
+  color: var(--ink);
+  margin-bottom: 18px;
+}
+.hero h1 em { color: var(--terracotta); font-style: italic; }
+.hero p {
+  font-size: 1.05rem; color: var(--ink-soft); font-weight: 300;
+  max-width: 520px; margin: 0 auto 40px; line-height: 1.65;
+}
+
+/* ── INPUT CARD ── */
+.input-card {
+  background: var(--card-bg);
+  border-radius: 20px;
+  box-shadow: var(--shadow-lg);
+  padding: 32px 36px;
+  max-width: 780px; margin: 0 auto 60px;
+  border: 1px solid var(--border);
+}
+.input-row {
+  display: grid; grid-template-columns: 1fr auto auto;
+  gap: 14px; align-items: end;
+}
+@media (max-width: 640px) {
+  .input-row { grid-template-columns: 1fr; }
+  nav { padding: 14px 20px; }
+  .hero { padding: 100px 20px 40px; }
+  .input-card { padding: 24px 20px; margin: 0 16px 40px; }
+}
+.input-group { display: flex; flex-direction: column; gap: 6px; }
+.input-group label {
+  font-size: 0.72rem; font-weight: 600;
+  letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--ink-muted);
+}
+.input-group input {
+  width: 100%; padding: 13px 16px;
+  font-family: 'DM Sans', sans-serif; font-size: 0.95rem;
+  color: var(--ink); background: var(--cream);
+  border: 1.5px solid var(--sand);
+  border-radius: var(--radius-sm);
+  outline: none; transition: border-color 0.2s, box-shadow 0.2s;
+}
+.input-group input::placeholder { color: var(--ink-muted); }
+.input-group input:focus {
+  border-color: var(--terracotta);
+  box-shadow: 0 0 0 3px rgba(200, 99, 58, 0.12);
+}
+.days-input { width: 90px; }
+.btn-generate {
+  padding: 13px 28px;
+  background: var(--forest);
+  color: #fff;
+  font-family: 'DM Sans', sans-serif; font-size: 0.9rem; font-weight: 600;
+  border: none; border-radius: var(--radius-sm); cursor: pointer;
+  transition: background 0.2s, transform 0.15s, box-shadow 0.2s;
+  white-space: nowrap;
+  box-shadow: 0 4px 16px rgba(45, 74, 62, 0.3);
+  display: flex; align-items: center; gap: 8px;
+}
+.btn-generate:hover {
+  background: var(--forest-light);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(45, 74, 62, 0.4);
+}
+.btn-generate:active { transform: translateY(0); }
+.btn-generate .icon { font-size: 1rem; }
+
+/* ── LOADING ── */
+.loading-overlay {
+  display: none; flex-direction: column; align-items: center;
+  gap: 16px; padding: 40px 0;
+}
+.loading-overlay.visible { display: flex; }
+.loader-track {
+  width: 200px; height: 3px;
+  background: var(--sand); border-radius: 3px; overflow: hidden;
+}
+.loader-bar {
+  height: 100%; width: 0; background: var(--terracotta);
+  border-radius: 3px;
+  animation: loadProgress 2s ease forwards;
+}
+@keyframes loadProgress { to { width: 100%; } }
+.loading-text {
+  font-size: 0.85rem; color: var(--ink-muted); font-weight: 500;
+  animation: pulse 1.2s ease infinite;
+}
+@keyframes pulse { 0%,100%{opacity:0.5} 50%{opacity:1} }
+
+/* ── RESULTS WRAPPER ── */
+#results { display: none; max-width: 1100px; margin: 0 auto; padding: 0 20px 80px; }
+#results.visible { display: block; animation: fadeUp 0.5s ease; }
+@keyframes fadeUp { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
+
+/* ── DESTINATION HEADER ── */
+.dest-header {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 28px; flex-wrap: wrap; gap: 12px;
+}
+.dest-title {
+  font-family: 'Playfair Display', serif;
+  font-size: clamp(1.8rem, 4vw, 2.8rem); font-weight: 900;
+  color: var(--ink);
+}
+.dest-title span { color: var(--terracotta); }
+.dest-meta {
+  display: flex; gap: 12px; flex-wrap: wrap;
+}
+.meta-pill {
+  display: flex; align-items: center; gap: 6px;
+  padding: 6px 14px; border-radius: 20px;
+  font-size: 0.8rem; font-weight: 600;
+  background: var(--card-bg); border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+}
+.meta-pill.days { color: var(--forest); }
+.meta-pill.budget { color: var(--terracotta); }
+
+/* ── TWO-COLUMN LAYOUT ── */
+.main-grid {
+  display: grid; grid-template-columns: 1fr 420px;
+  gap: 24px; align-items: start;
+}
+@media (max-width: 900px) {
+  .main-grid { grid-template-columns: 1fr; }
+}
+
+/* ── MAP ── */
+.map-sticky { position: sticky; top: 80px; }
+.map-card {
+  background: var(--card-bg);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-md);
+  overflow: hidden; border: 1px solid var(--border);
+}
+.map-card-header {
+  padding: 14px 18px;
+  display: flex; align-items: center; justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+}
+.map-card-title {
+  font-size: 0.78rem; font-weight: 600;
+  letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--ink-muted);
+  display: flex; align-items: center; gap: 7px;
+}
+.map-card-title::before {
+  content: ''; width: 8px; height: 8px;
+  border-radius: 50%; background: var(--terracotta);
+  animation: blink 1.5s ease infinite;
+}
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+#map { height: 380px; width: 100%; }
+
+/* ── DAY LEGEND ── */
+.day-legend {
+  padding: 12px 18px;
+  display: flex; flex-wrap: wrap; gap: 8px;
+  border-top: 1px solid var(--border);
+}
+.legend-item {
+  display: flex; align-items: center; gap: 5px;
+  font-size: 0.72rem; font-weight: 500; color: var(--ink-soft);
+  cursor: pointer; padding: 3px 8px; border-radius: 6px;
+  transition: background 0.15s;
+}
+.legend-item:hover { background: var(--cream); }
+.legend-dot {
+  width: 10px; height: 10px; border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* ── BUDGET SUMMARY CARD ── */
+.budget-card {
+  background: var(--forest);
+  border-radius: var(--radius);
+  padding: 24px;
+  color: #fff;
+  box-shadow: var(--shadow-md);
+  margin-bottom: 24px;
+}
+.budget-card-label {
+  font-size: 0.72rem; font-weight: 600;
+  letter-spacing: 0.1em; text-transform: uppercase;
+  opacity: 0.6; margin-bottom: 14px;
+  display: flex; align-items: center; gap: 8px;
+}
+.budget-total-row {
+  display: flex; justify-content: space-between; align-items: flex-end;
+  margin-bottom: 20px;
+}
+.budget-total-amount {
+  font-family: 'Playfair Display', serif;
+  font-size: 2.4rem; font-weight: 700;
+  color: #fff; line-height: 1;
+}
+.budget-total-sub {
+  font-size: 0.78rem; opacity: 0.55; margin-bottom: 4px;
+}
+.budget-vs {
+  background: rgba(255,255,255,0.1);
+  border-radius: 8px; padding: 8px 12px;
+  font-size: 0.78rem; opacity: 0.8;
+  text-align: right;
+}
+.budget-vs strong { color: var(--gold); display: block; font-size: 1rem; }
+.budget-breakdown {
+  display: grid; grid-template-columns: 1fr 1fr 1fr;
+  gap: 10px;
+}
+.budget-item {
+  background: rgba(255,255,255,0.08);
+  border-radius: 10px; padding: 12px;
+  text-align: center;
+}
+.budget-item-icon { font-size: 1.1rem; margin-bottom: 4px; }
+.budget-item-label { font-size: 0.65rem; opacity: 0.5; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 2px; }
+.budget-item-val { font-size: 0.95rem; font-weight: 600; }
+
+/* ── PROGRESS BAR ── */
+.savings-section { margin-top: 16px; }
+.savings-label { font-size: 0.72rem; opacity: 0.6; margin-bottom: 6px; display: flex; justify-content: space-between; }
+.savings-bar { height: 6px; background: rgba(255,255,255,0.15); border-radius: 3px; overflow: hidden; }
+.savings-fill { height: 100%; background: var(--gold); border-radius: 3px; transition: width 1s ease 0.3s; }
+
+/* ── ITINERARY ── */
+.itinerary-section { display: flex; flex-direction: column; gap: 16px; }
+
+.day-card {
+  background: var(--card-bg);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  transition: box-shadow 0.2s;
+  animation: cardIn 0.4s ease backwards;
+}
+.day-card:hover { box-shadow: var(--shadow-md); }
+
+.day-header {
+  padding: 18px 22px;
+  display: flex; align-items: center; justify-content: space-between;
+  cursor: pointer; user-select: none;
+  transition: background 0.15s;
+}
+.day-header:hover { background: var(--cream); }
+.day-header-left { display: flex; align-items: center; gap: 14px; }
+.day-number {
+  width: 38px; height: 38px; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.8rem; font-weight: 700; color: #fff;
+  flex-shrink: 0;
+}
+.day-info-title {
+  font-weight: 600; font-size: 0.95rem; color: var(--ink);
+  margin-bottom: 2px;
+}
+.day-info-sub {
+  font-size: 0.75rem; color: var(--ink-muted);
+  display: flex; gap: 12px;
+}
+.day-header-right { display: flex; align-items: center; gap: 12px; }
+.day-cost-badge {
+  font-size: 0.82rem; font-weight: 600;
+  color: var(--terracotta);
+  background: rgba(200, 99, 58, 0.1);
+  padding: 4px 12px; border-radius: 20px;
+}
+.chevron {
+  width: 20px; height: 20px; color: var(--ink-muted);
+  transition: transform 0.3s;
+}
+.day-card.open .chevron { transform: rotate(180deg); }
+
+.day-body {
+  display: none; padding: 0 22px 18px;
+  border-top: 1px solid var(--border);
+}
+.day-card.open .day-body { display: block; }
+
+/* ── ACTIVITY ITEM ── */
+.activity-list { display: flex; flex-direction: column; gap: 12px; margin-top: 14px; }
+.activity-item {
+  display: grid; grid-template-columns: auto 1fr auto;
+  gap: 14px; align-items: start;
+  padding: 14px 16px;
+  background: var(--warm-white);
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  transition: border-color 0.2s, transform 0.15s;
+  cursor: pointer;
+}
+.activity-item:hover {
+  border-color: var(--terracotta);
+  transform: translateX(3px);
+}
+.activity-item.active { border-color: var(--forest); background: rgba(45, 74, 62, 0.04); }
+
+.activity-icon {
+  width: 40px; height: 40px; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.15rem; flex-shrink: 0;
+}
+.activity-name { font-weight: 600; font-size: 0.9rem; color: var(--ink); margin-bottom: 2px; }
+.activity-address { font-size: 0.72rem; color: var(--terracotta); font-weight: 500; margin-bottom: 3px; letter-spacing: 0.01em; }
+.activity-desc { font-size: 0.78rem; color: var(--ink-soft); line-height: 1.5; margin-bottom: 6px; }
+.activity-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+.activity-tag {
+  font-size: 0.65rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;
+  padding: 2px 8px; border-radius: 20px;
+}
+.tag-duration { background: rgba(212, 168, 71, 0.15); color: var(--gold); }
+.tag-free { background: rgba(45, 74, 62, 0.12); color: var(--forest); }
+.tag-paid { background: rgba(200, 99, 58, 0.1); color: var(--terracotta); }
+.activity-cost {
+  font-size: 0.9rem; font-weight: 700; color: var(--ink);
+  text-align: right; white-space: nowrap;
+}
+.activity-cost.free { color: var(--forest); }
+.activity-cost-col { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+.btn-book {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 4px 10px; border-radius: 8px;
+  font-size: 0.65rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+  background: var(--forest); color: #fff;
+  text-decoration: none; white-space: nowrap;
+  transition: background 0.15s, transform 0.1s;
+  box-shadow: 0 2px 6px rgba(45,74,62,0.2);
+}
+.btn-book:hover { background: var(--forest-light); transform: translateY(-1px); }
+.btn-book-free {
+  background: rgba(45, 74, 62, 0.1); color: var(--forest);
+  box-shadow: none;
+}
+.btn-book-free:hover { background: rgba(45, 74, 62, 0.18); }
+
+/* ── TIPS BANNER ── */
+.tips-banner {
+  background: linear-gradient(135deg, rgba(212, 168, 71, 0.12), rgba(200, 99, 58, 0.08));
+  border: 1px solid rgba(212, 168, 71, 0.25);
+  border-radius: 10px; padding: 12px 16px;
+  font-size: 0.78rem; color: var(--ink-soft);
+  margin-top: 14px; line-height: 1.5;
+}
+.tips-banner strong { color: var(--gold); }
+
+/* ── SCROLL ANIMATIONS ── */
+@keyframes cardIn {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ── CUSTOM MAP MARKER ── */
+.custom-marker-pin {
+  width: 28px; height: 28px;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  border: 3px solid #fff;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+}
+.marker-inner {
+  width: 100%; height: 100%;
+  border-radius: 50% 50% 50% 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; transform: rotate(45deg);
+  color: #fff; font-weight: 700;
+}
+
+/* ── EMPTY STATE ── */
+.empty-state {
+  text-align: center; padding: 60px 20px;
+  display: flex; flex-direction: column; align-items: center; gap: 14px;
+}
+.empty-icon { font-size: 3rem; opacity: 0.3; }
+.empty-title { font-family: 'Playfair Display', serif; font-size: 1.5rem; color: var(--ink); opacity: 0.4; }
+.empty-sub { font-size: 0.85rem; color: var(--ink-muted); }
+
+/* ── LEAFLET OVERRIDE ── */
+.leaflet-container { font-family: 'DM Sans', sans-serif !important; }
+.leaflet-popup-content-wrapper {
+  border-radius: 12px !important;
+  box-shadow: var(--shadow-md) !important;
+}
+.leaflet-popup-content { font-family: 'DM Sans', sans-serif; font-size: 13px; }
+
+/* ── FOOTER ── */
+footer {
+  text-align: center; padding: 30px;
+  font-size: 0.75rem; color: var(--ink-muted);
+  border-top: 1px solid var(--border);
+}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">R<span>o</span>am</div>
+  <div class="nav-tagline">Budget Travel Planner</div>
+</nav>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-eyebrow">✦ Smart Itinerary Builder</div>
+  <h1>Travel More,<br>Spend <em>Less</em></h1>
+  <p>Enter your destination and trip length. We'll craft a realistic, budget-optimised itinerary with maps, costs, and local tips.</p>
+</div>
+
+<!-- INPUT CARD -->
+<div class="input-card" style="max-width:780px;margin:0 auto 60px;">
+  <div class="input-row">
+    <div class="input-group">
+      <label>Destination</label>
+      <input type="text" id="destInput" placeholder="e.g. Singapore, Tokyo, Lisbon, Bangkok…" />
+    </div>
+    <div class="input-group">
+      <label>Days</label>
+      <input type="number" id="daysInput" class="days-input" min="1" max="14" value="3" />
+    </div>
+    <button class="btn-generate" id="generateBtn" onclick="startGeneration()">
+      <span class="icon">✦</span> Plan Trip
+    </button>
+  </div>
+  <div class="loading-overlay" id="loadingOverlay">
+    <div class="loader-track"><div class="loader-bar" id="loaderBar"></div></div>
+    <div class="loading-text" id="loadingText">Researching local gems…</div>
+  </div>
+</div>
+
+<!-- RESULTS -->
+<div id="results">
+  <div class="dest-header">
+    <div class="dest-title" id="destTitle">Planning <span id="destSpan"></span></div>
+    <div class="dest-meta">
+      <div class="meta-pill days" id="metaDays">📅 — days</div>
+      <div class="meta-pill budget" id="metaBudget">💰 $— total</div>
+    </div>
+  </div>
+
+  <div class="main-grid">
+    <!-- LEFT: Itinerary -->
+    <div>
+      <div class="budget-card" id="budgetCard">
+        <div class="budget-card-label">💼 Budget Overview</div>
+        <div class="budget-total-row">
+          <div>
+            <div class="budget-total-sub">Total estimated cost</div>
+            <div class="budget-total-amount" id="budgetTotal">$0</div>
+          </div>
+          <div class="budget-vs">
+            <div style="font-size:0.68rem;opacity:0.55;text-transform:uppercase;letter-spacing:.06em">vs. Typical traveler</div>
+            <strong id="savingsAmt">$0</strong>
+            <div style="font-size:0.7rem;opacity:0.55">you save</div>
+          </div>
+        </div>
+        <div class="budget-breakdown">
+          <div class="budget-item">
+            <div class="budget-item-icon">🎟️</div>
+            <div class="budget-item-label">Attractions</div>
+            <div class="budget-item-val" id="bAttr">$0</div>
+          </div>
+          <div class="budget-item">
+            <div class="budget-item-icon">🍜</div>
+            <div class="budget-item-label">Food</div>
+            <div class="budget-item-val" id="bFood">$0</div>
+          </div>
+          <div class="budget-item">
+            <div class="budget-item-icon">🚌</div>
+            <div class="budget-item-label">Transport</div>
+            <div class="budget-item-val" id="bTransport">$0</div>
+          </div>
+        </div>
+        <div class="savings-section">
+          <div class="savings-label">
+            <span>Budget efficiency</span>
+            <span id="savingsPct">0% savings</span>
+          </div>
+          <div class="savings-bar"><div class="savings-fill" id="savingsFill" style="width:0%"></div></div>
+        </div>
+      </div>
+
+      <div class="itinerary-section" id="itinerarySection"></div>
+    </div>
+
+    <!-- RIGHT: Map -->
+    <div class="map-sticky">
+      <div class="map-card">
+        <div class="map-card-header">
+          <div class="map-card-title">Live Map</div>
+          <div style="font-size:0.72rem;color:var(--ink-muted)" id="mapPointCount">— locations</div>
+        </div>
+        <div id="map"></div>
+        <div class="day-legend" id="dayLegend"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  Made with ♥ by Roam · Estimates are approximations for budget planning purposes
+</footer>
+
+<script>
+// ──────────────────────────────────────────────
+// DATA ENGINE
+// ──────────────────────────────────────────────
+
+const DESTINATIONS = {
+
+  // ─────────────────────────────────────────────────────────────────
+  // SINGAPORE
+  // ─────────────────────────────────────────────────────────────────
+  singapore: {
+    name: "Singapore", country: "Singapore",
+    lat: 1.3521, lng: 103.8198,
+    currency: "SGD", costIndex: 1.0,
+    days: [
+      {
+        theme: "Kampong Glam & Arab Quarter",
+        activities: [
+          { name: "Haji Lane", desc: "Singapore's most Instagrammable street — 200m of pastel-painted shophouses, indie boutiques, vintage stores and hole-in-the-wall cafés. Best browsed late morning before the crowds. Parallel to Arab Street.", icon: "🎨", duration: "2 hrs", cost: 0, lat: 1.3021, lng: 103.8591, type: "culture", address: "Haji Lane, Kampong Glam" },
+          { name: "Sultan Mosque (Masjid Sultan)", desc: "The golden-domed heart of Kampong Glam at 3 Muscat Street. Free to visit outside prayer times — respectful dress required. The ornate interior courtyard is stunning and often overlooked.", icon: "🕌", duration: "45 min", cost: 0, lat: 1.3025, lng: 103.8592, type: "culture", address: "3 Muscat Street, Kampong Glam", bookingUrl: "https://sultanmosque.sg/visiting-the-mosque/" },
+          { name: "Arab Street Fabric & Textile Shops", desc: "Browse dozens of textile merchants along Arab Street and Bussorah Street selling batik, silks and traditional fabrics. Great for cheap souvenirs and unique gifts from $5.", icon: "🧵", duration: "1 hr", cost: 5, lat: 1.3030, lng: 103.8574, type: "shopping", address: "Arab Street, Kampong Glam" },
+          { name: "Bussorah Street Evening Stroll", desc: "Bussorah Street leads straight to Sultan Mosque and is lined with Middle Eastern restaurants and shisha cafés. Grab a set dinner at Zam Zam (Muslim-owned murtabak institution since 1908) for under $10.", icon: "🌙", duration: "1.5 hrs", cost: 9, lat: 1.3027, lng: 103.8582, type: "food", address: "Bussorah Street, Kampong Glam", bookingUrl: "https://zamzamsingapore.com/" }
+        ],
+        food: 16, transport: 4,
+        tip: "💡 <strong>MRT tip:</strong> Take the Circle Line to Bras Basah or the East-West Line to Bugis Station (Exit B) — you're a 5-minute walk from Haji Lane. Daily MRT cap is ~$5 SGD."
+      },
+      {
+        theme: "Chinatown, Tanjong Pagar & The CBD",
+        activities: [
+          { name: "Sri Mariamman Temple, South Bridge Road", desc: "Singapore's oldest Hindu temple at 244 South Bridge Road in Chinatown. The gopuram (tower) covered in thousands of colourful deities is extraordinary — free to enter, small fee to go inside.", icon: "🛕", duration: "45 min", cost: 1, lat: 1.2814, lng: 103.8448, type: "culture", address: "244 South Bridge Road, Chinatown", bookingUrl: "https://www.smt.org.sg/" },
+          { name: "Chinatown Food Street, Smith Street", desc: "Smith Street is pedestrianised and lined with hawker stalls serving char kway teow, hokkien mee and BBQ satay. Eat like a local from $3–6 per dish — far cheaper and better than any tourist restaurant.", icon: "🍜", duration: "1.5 hrs", cost: 10, lat: 1.2816, lng: 103.8434, type: "food", address: "Smith Street, Chinatown" },
+          { name: "Ann Siang Hill & Club Street", desc: "Walk uphill along Ann Siang Road and Club Street — a charming conservation enclave of 1920s shophouses now converted into wine bars, brunch spots and creative studios. Free to wander and photograph.", icon: "🏘️", duration: "1 hr", cost: 0, lat: 1.2799, lng: 103.8454, type: "culture", address: "Ann Siang Hill / Club Street" },
+          { name: "Maxwell Food Centre", desc: "One of Singapore's best hawker centres at the corner of Maxwell Road and South Bridge Road. Tian Tian Hainanese Chicken Rice (Stall #01-10/11) regularly draws queues — budget $5–8 for a full meal.", icon: "🍚", duration: "1 hr", cost: 7, lat: 1.2802, lng: 103.8444, type: "food", address: "Maxwell Road, Tanjong Pagar", bookingUrl: "https://www.maxwellfoodcentre.sg/" }
+        ],
+        food: 14, transport: 4,
+        tip: "💡 <strong>Hawker tip:</strong> Pay with an EZ-Link card contactless at most stalls now. Arrive before noon to beat the office lunch crowd at Maxwell Centre."
+      },
+      {
+        theme: "Marina Bay, Gardens & The Waterfront",
+        activities: [
+          { name: "Gardens by the Bay (Outdoor Gardens)", desc: "The Supertree Grove and Bay South outdoor gardens are completely free to explore all day. The OCBC Skyway between Supertrees charges $14 — the views from ground level are just as dramatic.", icon: "🌳", duration: "2 hrs", cost: 0, lat: 1.2816, lng: 103.8636, type: "nature", address: "18 Marina Gardens Drive, Marina Bay", bookingUrl: "https://www.gardensbythebay.com.sg/en/plan-your-visit/tickets.html" },
+          { name: "Marina Bay Sands Skypark Observation Deck", desc: "The iconic three-tower hotel at 10 Bayfront Avenue. The SkyPark observation deck on the 57th floor costs $32 — but the free alternative is to walk along the Marina Bay waterfront promenade opposite for equally iconic views.", icon: "🌆", duration: "1 hr", cost: 0, lat: 1.2834, lng: 103.8607, type: "landmark", address: "Marina Bay Waterfront Promenade" },
+          { name: "Merlion Park", desc: "Singapore's most famous statue at the mouth of the Singapore River at One Fullerton. Free to visit; best at sunset with the financial district towers reflected in the bay. Arrive 15 min before golden hour.", icon: "🦁", duration: "45 min", cost: 0, lat: 1.2868, lng: 103.8545, type: "landmark", address: "One Fullerton, Marina Bay" },
+          { name: "Lau Pa Sat (Telok Ayer Market)", desc: "Victorian cast-iron market at 18 Raffles Quay — a heritage landmark and working hawker centre. After 7pm Boon Tat Street closes to traffic and becomes an open-air satay street. 20 sticks for $15, a Singapore institution.", icon: "🥩", duration: "1.5 hrs", cost: 12, lat: 1.2805, lng: 103.8502, type: "food", address: "18 Raffles Quay, CBD", bookingUrl: "https://www.laupasat.biz/" }
+        ],
+        food: 15, transport: 5,
+        tip: "💡 <strong>Free light show:</strong> Garden Rhapsody at Gardens by the Bay runs nightly at 7:45pm and 8:45pm — completely free from the outdoor terrace. Spectacular."
+      },
+      {
+        theme: "Little India & Tekka Centre",
+        activities: [
+          { name: "Tekka Centre (Tekka Market)", desc: "The pulsing heart of Little India at the corner of Serangoon Road and Buffalo Road. Ground floor wet market, upper floor hawker stalls — the banana leaf curry rice sets are exceptional at $5–7. Open from 6am.", icon: "🍛", duration: "1.5 hrs", cost: 6, lat: 1.3063, lng: 103.8499, type: "food", address: "665 Buffalo Road, Little India" },
+          { name: "Sri Veeramakaliamman Temple", desc: "One of Singapore's most vibrant Hindu temples at 141 Serangoon Road, dedicated to the goddess Kali. The evening puja ceremony (around 6:30pm) fills the air with incense and bells — free and open to respectful visitors.", icon: "🪔", duration: "1 hr", cost: 0, lat: 1.3065, lng: 103.8515, type: "culture", address: "141 Serangoon Road, Little India", bookingUrl: "https://sriveeramakaliamman.com/" },
+          { name: "Little India Arcade & Clive Street", desc: "The arcade on Campbell Lane and nearby Clive Street are lined with Indian textiles, flower garlands (marigold garlands from $1), spice merchants and jewellery shops. A complete sensory experience for free.", icon: "🌸", duration: "1 hr", cost: 3, lat: 1.3066, lng: 103.8510, type: "shopping", address: "48 Serangoon Road, Little India", bookingUrl: "https://www.littleindia.com.sg/" },
+          { name: "Mustafa Centre, Syed Alwi Road", desc: "The legendary 24-hour department store at 145 Syed Alwi Road — a Singapore institution. Best for cheap electronics, spices, gold and a dizzying array of Indian groceries. Free to browse; budget $5–10 if you can resist buying.", icon: "🛒", duration: "1.5 hrs", cost: 5, lat: 1.3074, lng: 103.8557, type: "shopping", address: "145 Syed Alwi Road, Little India", bookingUrl: "https://www.mustafa.com.sg/" }
+        ],
+        food: 13, transport: 4,
+        tip: "💡 <strong>Deepavali tip:</strong> If visiting during the festival season (Oct–Nov), Serangoon Road is transformed into a lit-up wonderland — one of Asia's best free street light-ups."
+      },
+      {
+        theme: "Tiong Bahru, Dempsey & The West",
+        activities: [
+          { name: "Tiong Bahru Estate & Yong Siak Street", desc: "Singapore's most beloved heritage neighbourhood — 1930s Streamline Moderne HDB flats converted into indie bookshops, specialty coffee roasters and brunch spots. Start at Books Actually on Yong Siak Street, then grab a kopi at Forty Hands nearby.", icon: "☕", duration: "2 hrs", cost: 5, lat: 1.2846, lng: 103.8272, type: "culture", address: "Yong Siak Street, Tiong Bahru", bookingUrl: "https://www.booksactuallyshop.com/" },
+          { name: "Tiong Bahru Market (Hawker Centre)", desc: "The hawker centre above the wet market on Seng Poh Road is legendary for chwee kueh (steamed rice cakes) and tau huay (silken soybean curd). Breakfast for two costs $4–6. Opens from 6am, best before 9am.", icon: "🥟", duration: "1 hr", cost: 6, lat: 1.2853, lng: 103.8267, type: "food", address: "30 Seng Poh Road, Tiong Bahru" },
+          { name: "Dempsey Hill", desc: "Former British colonial barracks at 25 Dempsey Road converted into an open-air cluster of restaurants, galleries and lifestyle shops in lush jungle surroundings. Free to stroll; great for window shopping and a cold drink.", icon: "🌿", duration: "1.5 hrs", cost: 8, lat: 1.3032, lng: 103.8083, type: "culture", address: "25 Dempsey Road, Dempsey Hill", bookingUrl: "https://dempseyhill.com/" },
+          { name: "Alexandra Food Village, Alexandra Road", desc: "A down-to-earth hawker village at 120 Alexandra Road popular with locals. Excellent roti prata and mee goreng for $3–5. Far less crowded and touristy than CBD options — authentic neighbourhood eating.", icon: "🥘", duration: "1 hr", cost: 6, lat: 1.2886, lng: 103.8039, type: "food", address: "120 Alexandra Road" }
+        ],
+        food: 14, transport: 5,
+        tip: "💡 <strong>Local pace:</strong> Tiong Bahru is best explored slowly on foot. The estate roads are narrow and lined with cats — a beloved neighbourhood quirk."
+      },
+      {
+        theme: "Sentosa & Southern Waterfront",
+        activities: [
+          { name: "Palawan Beach, Sentosa", desc: "The most secluded of Sentosa's three beaches — narrower and quieter than Siloso. Free entry to the beach itself (MRT to HarbourFront + Sentosa Express, or walk via the Sentosa Boardwalk for free).", icon: "🏖️", duration: "3 hrs", cost: 0, lat: 1.2493, lng: 103.8184, type: "nature", address: "Palawan Beach, Sentosa Island", bookingUrl: "https://www.sentosa.com.sg/en/things-to-do/beaches/palawan-beach/" },
+          { name: "Tanjong Beach Club (Walk-In)", desc: "Singapore's most stylish beach club at the southern tip of Sentosa — no cover charge during the week if you order food or drinks. A cold Tiger Beer costs $12 — a treat with a view.", icon: "🍹", duration: "2 hrs", cost: 14, lat: 1.2476, lng: 103.8219, type: "entertainment", address: "Tanjong Beach, Sentosa", bookingUrl: "https://www.tanjongbeachclub.com/reservations" },
+          { name: "VivoCity Rooftop & HarbourFront", desc: "The rooftop Sky Park on Level 3 of VivoCity mall at 1 HarbourFront Walk has a free-entry pool area with direct views of Sentosa and the port. Perfect sunset spot and great people-watching.", icon: "🌅", duration: "1.5 hrs", cost: 0, lat: 1.2641, lng: 103.8222, type: "landmark", address: "1 HarbourFront Walk, VivoCity", bookingUrl: "https://www.vivocity.com.sg/" }
+        ],
+        food: 16, transport: 5,
+        tip: "💡 <strong>Sentosa hack:</strong> Walk across the 700m Sentosa Boardwalk from VivoCity to avoid the $4 Sentosa Express fare. It's a pleasant 10-minute waterfront walk."
+      }
+    ]
+  },
+
+  // ─────────────────────────────────────────────────────────────────
+  // TOKYO
+  // ─────────────────────────────────────────────────────────────────
+  tokyo: {
+    name: "Tokyo", country: "Japan",
+    lat: 35.6762, lng: 139.6503,
+    currency: "USD", costIndex: 1.1,
+    days: [
+      {
+        theme: "Asakusa, Ueno & Akihabara",
+        activities: [
+          { name: "Senso-ji Temple & Kaminarimon Gate", desc: "Tokyo's oldest temple at 2-3-1 Asakusa — founded in 628 AD. Pass through the iconic Kaminarimon gate (Thunder Gate) and walk Nakamise-dori towards the main hall. Free entry; best before 8am to beat the crowds.", icon: "⛩️", duration: "2 hrs", cost: 0, lat: 35.7148, lng: 139.7967, type: "culture", address: "2-3-1 Asakusa, Taito-ku", bookingUrl: "https://www.senso-ji.jp/english/" },
+          { name: "Nakamise-dori Shopping Arcade", desc: "The 250m covered arcade leading to Senso-ji is Tokyo's oldest shopping street. Buy ningyo-yaki (red bean cakes) freshly made at stall #35 for ¥200 each, or try the giant senbei crackers.", icon: "🛍️", duration: "1 hr", cost: 8, lat: 35.7121, lng: 139.7964, type: "shopping", address: "Nakamise-dori, Asakusa", bookingUrl: "https://www.nakamise.jp/en/" },
+          { name: "Ueno Park & Tokyo National Museum", desc: "Japan's oldest park at 5-20 Ueno, housing 8 museums. The Tokyo National Museum holds the world's largest collection of Japanese art — ¥1,000 entry. The park itself is completely free and lovely in any season.", icon: "🏛️", duration: "3 hrs", cost: 9, lat: 35.7155, lng: 139.7734, type: "culture", address: "5-20 Ueno, Taito-ku", bookingUrl: "https://www.tnm.jp/modules/r_free_page/index.php?id=113&lang=en" },
+          { name: "Akihabara Electric Town, Chuo-dori", desc: "The mile-long Chuo-dori strip is Tokyo's electronics and anime mecca. Multi-floor arcades like Yodobashi Camera (1-1 Kanda Hanaokacho) and the retro game shops on side streets. Browsing is free and endlessly entertaining.", icon: "🎮", duration: "2 hrs", cost: 5, lat: 35.7026, lng: 139.7745, type: "entertainment", address: "Chuo-dori, Akihabara" }
+        ],
+        food: 18, transport: 6,
+        tip: "💡 <strong>IC Card tip:</strong> Load a Suica or Pasmo card at any JR station — cheaper than buying individual tickets and accepted on buses, subways and even convenience stores."
+      },
+      {
+        theme: "Shibuya, Harajuku & Shinjuku",
+        activities: [
+          { name: "Shibuya Scramble Crossing", desc: "The world's busiest pedestrian crossing outside Shibuya Station's Hachiko Exit — up to 3,000 people cross every 90 seconds. Watch from the free Mag's Park rooftop on the Shibuya Hikarie building for an aerial view.", icon: "🚶", duration: "45 min", cost: 0, lat: 35.6595, lng: 139.7004, type: "landmark", address: "Shibuya Station Hachiko Exit, Shibuya" },
+          { name: "Takeshita Street (Harajuku)", desc: "The 350m pedestrian alley of Takeshita-dori off Harajuku Station is the birthplace of Tokyo street fashion. Crepes from Marion (No. 5) for ¥600, kawaii fashion from ¥500. Wildly colourful and completely free to explore.", icon: "🌸", duration: "2 hrs", cost: 7, lat: 35.6702, lng: 139.7027, type: "culture", address: "Takeshita-dori, Harajuku" },
+          { name: "Meiji Jingu Shrine & Forest", desc: "A 70-hectare forested shrine at 1-1 Yoyogi Kamizono-cho dedicated to Emperor Meiji — a remarkable calm oasis in central Tokyo. Free entry. The 3km forested path to the main hall is serene and shaded.", icon: "🌿", duration: "1.5 hrs", cost: 0, lat: 35.6763, lng: 139.6993, type: "nature", address: "1-1 Yoyogi Kamizono-cho, Shibuya", bookingUrl: "https://www.meijijingu.or.jp/en/" },
+          { name: "Omoide Yokocho (Memory Lane), Shinjuku", desc: "Squeeze into one of Tokyo's most atmospheric alleys at 1-chome Nishishinjuku — a hundred metres of tiny yakitori stalls billowing smoke since the 1950s. Dinner for two with drinks under ¥2,500 if you sit at the counter.", icon: "🏮", duration: "2 hrs", cost: 12, lat: 35.6938, lng: 139.7004, type: "food", address: "1-chome Nishishinjuku, Shinjuku" }
+        ],
+        food: 16, transport: 7,
+        tip: "💡 <strong>Free height fix:</strong> Tokyo Metropolitan Government Building in Shinjuku offers a free 45th-floor observatory — comparable views to the paid Skytree, zero yen."
+      },
+      {
+        theme: "Yanaka, Tsukiji & Odaiba",
+        activities: [
+          { name: "Yanaka Ginza Shopping Street", desc: "One of Tokyo's few intact pre-war neighbourhoods — Yanaka Ginza (Yanaka 3-chome) is a 170m covered shotengai (shopping street) with family-run tofu shops, sweet potato vendors and cats lounging everywhere.", icon: "🏘️", duration: "2 hrs", cost: 5, lat: 35.7265, lng: 139.7665, type: "culture", address: "Yanaka 3-chome, Taito-ku" },
+          { name: "Tsukiji Outer Market, Tsukiji 4-chome", desc: "The outer market at Tsukiji 4-chome remains open and thriving with 60+ stalls selling tamagoyaki (egg rolls), uni, fresh sashimi and dashi broth. Best between 7–11am. Budget ¥1,500 for a full snack crawl.", icon: "🍣", duration: "2 hrs", cost: 14, lat: 35.6654, lng: 139.7707, type: "food", address: "Tsukiji 4-chome, Chuo-ku", bookingUrl: "https://www.tsukiji.or.jp/english/" },
+          { name: "teamLab Planets, Toyosu", desc: "Immersive digital art museum at 6-1-16 Toyosu — water-wading rooms and mirror infinity spaces. Book online at least 3 days ahead for the cheapest slots (¥2,200 vs ¥3,200 at the door).", icon: "🌌", duration: "2 hrs", cost: 22, lat: 35.6488, lng: 139.7914, type: "entertainment", address: "6-1-16 Toyosu, Koto-ku", bookingUrl: "https://teamlabplanets.dmm.com/en" }
+        ],
+        food: 15, transport: 6,
+        tip: "💡 <strong>Day pass:</strong> A Tokyo Subway 24-hour ticket costs ¥800 — better value than Suica if you're making 4+ journeys."
+      }
+    ]
+  },
+
+  // ─────────────────────────────────────────────────────────────────
+  // LISBON
+  // ─────────────────────────────────────────────────────────────────
+  lisbon: {
+    name: "Lisbon", country: "Portugal",
+    lat: 38.7223, lng: -9.1393,
+    currency: "USD", costIndex: 0.75,
+    days: [
+      {
+        theme: "Alfama, Mouraria & Castle Quarter",
+        activities: [
+          { name: "Miradouro das Portas do Sol", desc: "One of Lisbon's finest free viewpoints on Largo das Portas do Sol in Alfama — perfectly framed terracotta rooftops cascading to the Tagus. Morning light is best; grab a coffee from the kiosk for €1.20.", icon: "🌅", duration: "1 hr", cost: 0, lat: 38.7143, lng: -9.1302, type: "landmark", address: "Largo das Portas do Sol, Alfama" },
+          { name: "Castelo de São Jorge, Rua de Santa Cruz do Castelo", desc: "Moorish hilltop castle at Rua de Santa Cruz do Castelo with sweeping views over all of Lisbon. Discounted tickets online (€8.50 vs €10). Arrive early — the castle archaelogical site is genuinely fascinating.", icon: "🏰", duration: "2 hrs", cost: 9, lat: 38.7172, lng: -9.1336, type: "history", address: "Rua de Santa Cruz do Castelo, Alfama", bookingUrl: "https://castelodesaojorge.pt/en/plan-your-visit/choose-your-ticket/" },
+          { name: "Rua do Capelão & Mouraria Fado Murals", desc: "Walk downhill from the castle through Mouraria — Lisbon's oldest neighbourhood and birthplace of fado music. The street art on Rua do Capelão is free to explore; catch an impromptu fado busker in the evenings.", icon: "🎵", duration: "1.5 hrs", cost: 0, lat: 38.7158, lng: -9.1362, type: "culture", address: "Rua do Capelão, Mouraria" },
+          { name: "Time Out Market Lisboa, Av. 24 de Julho", desc: "Lisbon's iconic converted market hall at Avenida 24 de Julho 49 — 40+ stalls from the city's best chefs under one roof. The bacalhau à brás (salt cod) from Zé da Mouraria stall is €9 and unmissable.", icon: "🥣", duration: "1.5 hrs", cost: 12, lat: 38.7067, lng: -9.1453, type: "food", address: "Av. 24 de Julho 49, Cais do Sodré", bookingUrl: "https://www.timeoutmarket.com/lisboa/en/" }
+        ],
+        food: 14, transport: 4,
+        tip: "💡 <strong>Tram tip:</strong> Skip the tourist-packed Tram 28 and walk uphill through Alfama — the route is just as scenic and you'll discover hidden tile-covered walls and viewpoints."
+      },
+      {
+        theme: "Belém — History Along the Tagus",
+        activities: [
+          { name: "Pastéis de Belém, Rua de Belém 84", desc: "The original home of pastel de nata since 1837 — Fábrica dos Pastéis de Belém at Rua de Belém 84. The recipe is a guarded secret. Order them warm with cinnamon and powdered sugar. €1.30 each; queue is fastest when you take away.", icon: "🥐", duration: "45 min", cost: 3, lat: 38.6973, lng: -9.2035, type: "food", address: "Rua de Belém 84, Belém", bookingUrl: "https://pasteisdebelem.pt/en/" },
+          { name: "Jerónimos Monastery, Praça do Império", desc: "UNESCO-listed Manueline masterpiece at Praça do Império — the church and cloisters showcase some of the world's most intricate stonework. Church entry is free; full monastery ticket is €10 but Sunday mornings are free before 2pm.", icon: "⛪", duration: "2 hrs", cost: 7, lat: 38.6979, lng: -9.2059, type: "culture", address: "Praça do Império, Belém", bookingUrl: "https://www.patrimoniocultural.gov.pt/en/museus-e-monumentos/dgpc/m/mosteiro-dos-jeronimos/" },
+          { name: "Torre de Belém from Jardim da Torre", desc: "The riverside fortress at Av. Brasília is best photographed from the free public garden beside it. Interior entry is €6 — queue can be 45 minutes; the exterior and river views are equally dramatic for free.", icon: "🗼", duration: "1 hr", cost: 0, lat: 38.6916, lng: -9.2160, type: "landmark", address: "Av. Brasília, Belém", bookingUrl: "https://www.torrebelem.gov.pt/en/" },
+          { name: "LX Factory, Rua Rodrigues de Faria 103", desc: "Repurposed industrial complex in Alcântara at Rua Rodrigues de Faria 103 — best on Sunday for the flea market, craft beer, local ceramics and plant vendors. Explore the graffiti-covered courtyards for free.", icon: "🎨", duration: "2 hrs", cost: 8, lat: 38.7036, lng: -9.1768, type: "shopping", address: "Rua Rodrigues de Faria 103, Alcântara", bookingUrl: "https://www.lxfactory.com/EN/visita/" }
+        ],
+        food: 14, transport: 5,
+        tip: "💡 <strong>Tram 15E:</strong> The modern tram from Praça da Figueira runs all the way to Belém for €1.65 on a 24hr Lisboa Card — far cheaper than Uber and more scenic."
+      },
+      {
+        theme: "Sintra Day Trip",
+        activities: [
+          { name: "Rossio Station to Sintra (CP Train)", desc: "Catch the Linha de Sintra from Rossio Station every 20 minutes — 40 minutes and just €2.30 each way. The mountain scenery begins as soon as you leave Queluz. Buy tickets at the yellow vending machines.", icon: "🚆", duration: "40 min", cost: 5, lat: 38.7977, lng: -9.3867, type: "transport", address: "Rossio Station, Praça Dom Pedro IV", bookingUrl: "https://www.cp.pt/passageiros/en/train-times/Prices/urban-trains/sintra" },
+          { name: "Palácio da Pena — Forest Walk Approach", desc: "Take the forested footpath from Sintra village up to Pena Palace (2km, 45 min uphill) rather than the bus — free and beautiful. The palace itself costs €14 timed-entry; walk to the Queen's Terrace for free exterior views.", icon: "🏯", duration: "3 hrs", cost: 8, lat: 38.7879, lng: -9.3906, type: "landmark", address: "Estrada da Pena, Sintra", bookingUrl: "https://www.parquesdesintra.pt/en/parks-monuments/park-and-national-palace-of-pena/tickets-and-opening-hours/" },
+          { name: "Sintra Vila & Rua das Padarias", desc: "Wander the cobblestone centre and pick up a travesseiro (puff pastry with almond cream) from Piriquita bakery on Rua das Padarias for €1.50 each — the town's original pastry shop since 1862.", icon: "🌿", duration: "2 hrs", cost: 6, lat: 38.7975, lng: -9.3900, type: "culture", address: "Rua das Padarias, Sintra", bookingUrl: "https://www.piriquita.pt/en" }
+        ],
+        food: 13, transport: 8,
+        tip: "💡 <strong>Avoid the tourist bus:</strong> The #434 bus from Sintra station to Pena Palace costs €6.50 return. The forest walk up is free, takes 45 min, and is far more memorable."
+      }
+    ]
+  },
+
+  // ─────────────────────────────────────────────────────────────────
+  // BANGKOK
+  // ─────────────────────────────────────────────────────────────────
+  bangkok: {
+    name: "Bangkok", country: "Thailand",
+    lat: 13.7563, lng: 100.5018,
+    currency: "USD", costIndex: 0.55,
+    days: [
+      {
+        theme: "Rattanakosin Island — Royal Bangkok",
+        activities: [
+          { name: "Wat Phra Kaew & Grand Palace, Na Phra Lan Road", desc: "Thailand's most sacred temple complex at Na Phra Lan Road — houses the Emerald Buddha in an elaborate golden throne hall. Entry is ฿500 (₁~$14) and includes sarong rental if needed. Arrive before 9am to avoid tour groups.", icon: "💎", duration: "3 hrs", cost: 14, lat: 13.7500, lng: 100.4927, type: "culture", address: "Na Phra Lan Road, Rattanakosin", bookingUrl: "https://www.royalgrandpalace.th/en/home" },
+          { name: "Wat Pho, Sanam Chai Road", desc: "Adjacent to the Grand Palace at Sanam Chai Road — the 46-metre gilded Reclining Buddha fills the entire building. Entry ฿200. The traditional massage school in the courtyard offers 1-hour sessions for just ฿420.", icon: "🛕", duration: "1.5 hrs", cost: 6, lat: 13.7465, lng: 100.4927, type: "culture", address: "2 Sanam Chai Road, Phra Nakhon", bookingUrl: "https://www.watpho.com/en/ticket" },
+          { name: "Wat Arun – Temple of Dawn, Tha Tien Ferry to Wat Arun", desc: "Cross the Chao Phraya from Tha Tien Pier for ฿4 (about $0.12). Wat Arun's mosaic-covered prangs are best in late afternoon light. Entry ฿100. The river crossing itself is a classic Bangkok moment.", icon: "⛵", duration: "1.5 hrs", cost: 3, lat: 13.7438, lng: 100.4886, type: "culture", address: "Tha Tien Pier, Maharat Road", bookingUrl: "https://www.watarun.net/en/" },
+          { name: "Khao San Road, Banglamphu", desc: "Bangkok's legendary backpacker street off Ratchadamnoen Klang Avenue — alive with food carts, live music and tuk-tuks from late afternoon. Pad Thai from street stalls is ฿50–80 ($1.50–2.50). Best as a pre-dinner wander.", icon: "🌃", duration: "2 hrs", cost: 5, lat: 13.7585, lng: 100.4969, type: "entertainment", address: "Khao San Road, Banglamphu" }
+        ],
+        food: 8, transport: 3,
+        tip: "💡 <strong>Dress code:</strong> Cover shoulders and knees for all temple visits. A cheap sarong-style wrap is available for ฿50 from street vendors near the entrance."
+      },
+      {
+        theme: "Chatuchak, Chinatown & Lumphini",
+        activities: [
+          { name: "Chatuchak Weekend Market, Kamphaeng Phet 2 Road", desc: "One of Asia's largest markets at Kamphaeng Phet 2 Road (MRT Chatuchak Park) — 15,000 stalls across 35 acres. Saturday and Sunday only, 9am–6pm. Section 2–4 for street food; Section 18–26 for fashion and vintage.", icon: "🏪", duration: "4 hrs", cost: 8, lat: 13.7999, lng: 100.5500, type: "shopping", address: "Kamphaeng Phet 2 Road, Chatuchak", bookingUrl: "https://www.chatuchakmarket.org/" },
+          { name: "Lumphini Park, Rama IV Road", desc: "Bangkok's central park at Rama IV Road — entirely free, 142 acres of lakes and trees. Rent a paddle boat for ฿40 or join the free evening aerobics session at 5pm. Monitor lizards sunbathe by the lake year-round.", icon: "🦎", duration: "1.5 hrs", cost: 1, lat: 13.7297, lng: 100.5419, type: "nature", address: "Rama IV Road, Lumphini" },
+          { name: "Yaowarat Road (Chinatown), Samphanthawong", desc: "Bangkok's Chinatown along Yaowarat Road explodes at night with seafood stalls, shark fin restaurants and gold merchants. T&K Seafood (49-51 Phadungdao Rd) does the best budget oyster omelette — ฿120. Go after 7pm.", icon: "🏮", duration: "2.5 hrs", cost: 7, lat: 13.7396, lng: 100.5144, type: "food", address: "Yaowarat Road, Samphanthawong" }
+        ],
+        food: 9, transport: 4,
+        tip: "💡 <strong>BTS + MRT tip:</strong> Buy a stored-value card (Rabbit Card for BTS, MRT smart card) rather than single-journey tokens — saves ฿2–3 per trip and avoids queues."
+      },
+      {
+        theme: "Floating Markets & Hidden Bangkok",
+        activities: [
+          { name: "Pak Khlong Talat (Flower Market), Chak Phet Road", desc: "Bangkok's 24-hour wholesale flower market under the Memorial Bridge at Chak Phet Road — a blizzard of colour, marigold garlands and jasmine ropes. Completely free to wander; most atmospheric after midnight or at dawn.", icon: "🌺", duration: "1 hr", cost: 0, lat: 13.7388, lng: 100.4975, type: "culture", address: "Chak Phet Road, Bang Rak" },
+          { name: "MBK Center Food Court, Phayathai Road", desc: "Level 6 food court at MBK Center (Mahboonkrong), 444 Phayathai Road — buy food court tokens (฿50 minimum) and eat authentic Thai dishes for ฿50–80 a plate. Locals eat here; it's half the price of the tourist floors below.", icon: "🍛", duration: "1.5 hrs", cost: 5, lat: 13.7449, lng: 100.5302, type: "food", address: "444 Phayathai Road, Pathumwan", bookingUrl: "https://www.mbk-center.co.th/en/shop/restaurant" },
+          { name: "Talat Rot Fai Ratchada Night Market", desc: "Bangkok's best retro flea market under neon lights at Ratchadaphisek Road (MRT Thailand Cultural Centre) — vintage Americana, Thai street food, craft beer and live music. Open Thu–Sun from 5pm. Entry free.", icon: "🌙", duration: "2 hrs", cost: 6, lat: 13.7657, lng: 100.5638, type: "shopping", address: "Ratchadaphisek Road (opposite Esplanade mall)" },
+          { name: "Wat Saket — Golden Mount, Boriphat Road", desc: "A 58-metre man-made hill topped with a golden chedi at Boriphat Road — 318 steps up for ฿20 entry. The summit gives sweeping 360° views of old Bangkok and the Chao Phraya. Far less visited than the Grand Palace.", icon: "🌄", duration: "1 hr", cost: 1, lat: 13.7546, lng: 100.5064, type: "culture", address: "Boriphat Road, Pom Prap Sattru Phai" }
+        ],
+        food: 8, transport: 3,
+        tip: "💡 <strong>Traffic tip:</strong> From 4–7pm, Bangkok traffic is brutal. Use the BTS Skytrain or MRT metro instead of taxis or tuk-tuks during rush hours — it's 5× faster and cheaper."
+      }
+    ]
+  },
+
+  // ─────────────────────────────────────────────────────────────────
+  // PARIS
+  // ─────────────────────────────────────────────────────────────────
+  paris: {
+    name: "Paris", country: "France",
+    lat: 48.8566, lng: 2.3522,
+    currency: "USD", costIndex: 1.25,
+    days: [
+      {
+        theme: "The Heart of Paris — Rive Droite",
+        activities: [
+          { name: "Pont Neuf & Île de la Cité", desc: "Paris's oldest bridge (1607) at Quai des Orfèvres — walk across to the island, past the Sainte-Chapelle spire and around the back of Notre-Dame. The Square du Vert-Galant garden at the island's tip is a perfect free picnic spot.", icon: "⛪", duration: "1.5 hrs", cost: 0, lat: 48.8574, lng: 2.3413, type: "landmark", address: "Pont Neuf, 1er arrondissement", bookingUrl: "https://www.paris.fr/en" },
+          { name: "Musée du Louvre, Rue de Rivoli", desc: "The world's largest art museum at 99 Rue de Rivoli — free every first Sunday of the month. Otherwise book online (€17) at least 3 days ahead. Skip the Mona Lisa queue and head straight to the Winged Victory or Vermeer rooms.", icon: "🏛️", duration: "3 hrs", cost: 17, lat: 48.8606, lng: 2.3376, type: "culture", address: "99 Rue de Rivoli, 1er arr.", bookingUrl: "https://ticket.louvre.fr/en/billetterie/3313" },
+          { name: "Jardin des Tuileries, Place de la Concorde", desc: "Formal royal gardens stretching from the Louvre to Place de la Concorde — free to enter. Hire a metal chair by the central pond for €2 and picnic on baguette, comté cheese and €3 wine from the Franprix on Rue de Rivoli.", icon: "🌳", duration: "1.5 hrs", cost: 2, lat: 48.8638, lng: 2.3328, type: "nature", address: "Jardin des Tuileries, 1er arr.", bookingUrl: "https://www.louvre.fr/en/explore/the-palace/gardens-of-the-tuileries" },
+          { name: "Bouquiniste Stalls, Quai de la Tournelle", desc: "The 240 bright green bouquiniste boxes along the Seine quais have sold books, maps and vintage prints since the 16th century. Browse a kilometre of stalls between Pont Marie and Pont Royal — prints start at €2.", icon: "📚", duration: "1 hr", cost: 3, lat: 48.8509, lng: 2.3524, type: "culture", address: "Quai de la Tournelle, 5e arr." }
+        ],
+        food: 20, transport: 8,
+        tip: "💡 <strong>Navigo Découverte:</strong> Buy a weekly Navigo pass (€30) if staying 5+ days — unlimited Metro, RER and bus travel including Versailles and the airports. Far cheaper than per-journey tickets."
+      },
+      {
+        theme: "Montmartre, Le Marais & Pompidou",
+        activities: [
+          { name: "Sacré-Cœur & Place du Tertre", desc: "Paris's highest point at 35 Rue du Chevalier de la Barre in Montmartre — the white basilica is free to enter. Climb the dome for €8 or enjoy the same view from the steps. Walk 2 minutes to Place du Tertre for the painters' square.", icon: "💒", duration: "2 hrs", cost: 0, lat: 48.8867, lng: 2.3431, type: "culture", address: "35 Rue du Chevalier de la Barre, Montmartre", bookingUrl: "https://www.sacre-coeur-montmartre.com/english/" },
+          { name: "Rue Lepic & Montmartre Village Walk", desc: "The winding Rue Lepic leads downhill from the windmills of Moulin de la Galette — pass Van Gogh's former apartment at No. 54 and Amélie's famous épicerie at the junction with Rue des Abbesses. Completely free neighbourhood walk.", icon: "🍷", duration: "1.5 hrs", cost: 4, lat: 48.8844, lng: 2.3362, type: "culture", address: "Rue Lepic, Montmartre" },
+          { name: "Le Marais — Rue des Rosiers & Place des Vosges", desc: "The Jewish quarter on Rue des Rosiers is the address for the best falafel in Paris (L'As du Fallafel at No. 34, €7) and free browsing of designer concept stores. End at Place des Vosges — Paris's oldest planned square, free and beautiful.", icon: "🏡", duration: "2.5 hrs", cost: 7, lat: 48.8556, lng: 2.3541, type: "culture", address: "Rue des Rosiers, Le Marais" },
+          { name: "Centre Pompidou Plaza, Place Georges-Pompidou", desc: "The inside-out building at Place Georges-Pompidou is free from outside and the piazza hosts street performers 24/7. The fourth-floor free library and top-floor terrace restaurant have unbeatable views of Paris's rooftops — no ticket needed for the terrace.", icon: "🎭", duration: "1.5 hrs", cost: 0, lat: 48.8606, lng: 2.3522, type: "entertainment", address: "Place Georges-Pompidou, 4e arr.", bookingUrl: "https://www.centrepompidou.fr/en/visit" }
+        ],
+        food: 18, transport: 7,
+        tip: "💡 <strong>Free museum Monday:</strong> The Musée Carnavalet (Paris city history) on Rue des Francs-Bourgeois in Le Marais is permanently free — one of Paris's hidden gems."
+      },
+      {
+        theme: "Versailles Day Trip via RER C",
+        activities: [
+          { name: "RER C to Versailles-Château Rive Gauche", desc: "Catch the RER C5 from Gare d'Austerlitz or Saint-Michel Notre-Dame — 35 minutes, runs every 15 min. Get off at Versailles-Château Rive Gauche station, 7 minutes walk to the palace gates. Cost: ~€7.20 return with Navigo.", icon: "🚆", duration: "40 min", cost: 7, lat: 48.8050, lng: 2.1197, type: "transport", address: "Versailles-Château Rive Gauche Station" },
+          { name: "Château de Versailles & Marie-Antoinette's Estate", desc: "Book the Palace + Gardens + Trianon combo (€20) online — the Grand Trianon and Marie-Antoinette's Petit Trianon are included and far less crowded than the main palace. The Hall of Mirrors is unmissable on a sunny day.", icon: "🌹", duration: "4 hrs", cost: 20, lat: 48.8049, lng: 2.1204, type: "landmark", address: "Place d'Armes, Versailles", bookingUrl: "https://ticket.chateauversailles.fr/en/ticketing" },
+          { name: "Marché Notre-Dame, Versailles", desc: "The covered market at Place du Marché Notre-Dame in Versailles town — the French take their markets seriously. Pick up Comté, jambon de Paris and a warm tarte aux pommes for a €8 picnic in the palace gardens.", icon: "🥐", duration: "1 hr", cost: 8, lat: 48.8022, lng: 2.1375, type: "food", address: "Place du Marché Notre-Dame, Versailles" }
+        ],
+        food: 18, transport: 12,
+        tip: "💡 <strong>Garden-only hack:</strong> From October to March, the Versailles gardens are free to enter without a ticket. Enjoy the fountains and Grand Canal by yourself for zero cost."
+      }
+    ]
+  },
+
+  // ─────────────────────────────────────────────────────────────────
+  // BARCELONA
+  // ─────────────────────────────────────────────────────────────────
+  barcelona: {
+    name: "Barcelona", country: "Spain",
+    lat: 41.3851, lng: 2.1734,
+    currency: "USD", costIndex: 0.9,
+    days: [
+      {
+        theme: "Gaudí, Gothic & La Boqueria",
+        activities: [
+          { name: "Sagrada Família, Carrer de Mallorca 401", desc: "Gaudí's magnum opus at Carrer de Mallorca 401 in Eixample — under construction since 1882, still awe-inspiring. Book the towers add-on (€4 extra) online. Skip the door queue by booking the first morning slot (9am).", icon: "⛪", duration: "2 hrs", cost: 20, lat: 41.4036, lng: 2.1744, type: "landmark", address: "Carrer de Mallorca 401, Eixample", bookingUrl: "https://sagradafamilia.org/en/tickets-individuals" },
+          { name: "Barri Gòtic — Carrer del Bisbe & Plaça Sant Felip Neri", desc: "Lose yourself in the medieval maze between the Cathedral and the waterfront. Carrer del Bisbe has the ornate Neo-Gothic bridge — free. Plaça Sant Felip Neri is a bullet-scarred Civil War square with a peaceful fountain.", icon: "🏛️", duration: "2.5 hrs", cost: 0, lat: 41.3825, lng: 2.1769, type: "culture", address: "Carrer del Bisbe, Barri Gòtic" },
+          { name: "Mercat de la Boqueria, La Rambla 91", desc: "The famous market at La Rambla 91 — browse freely but eat at Pinotxo Bar (counter #1 left of entrance) for €12 set lunch or the El Quim stall for the best bar-top pintxos. Avoid pre-made fruit cups near the entrance.", icon: "🍅", duration: "1.5 hrs", cost: 8, lat: 41.3818, lng: 2.1718, type: "food", address: "La Rambla 91, El Raval", bookingUrl: "https://www.boqueria.barcelona/en" }
+        ],
+        food: 16, transport: 5,
+        tip: "💡 <strong>T-Casual card:</strong> Buy a T-Casual 10-trip metro card for €12.15 — works on metro, bus and tram. Sharing between travellers is allowed and saves €1.40 per journey vs single tickets."
+      },
+      {
+        theme: "Gràcia, Bunkers & El Born",
+        activities: [
+          { name: "Bunkers del Carmel, Turó de la Rovira", desc: "Former Civil War anti-aircraft batteries at Turó de la Rovira — arguably Barcelona's best 360° panoramic viewpoint. Completely free, open at all hours. Take bus V17 from Passeig de Gràcia and walk 10 minutes uphill.", icon: "🌇", duration: "2 hrs", cost: 0, lat: 41.4192, lng: 2.1622, type: "landmark", address: "Turó de la Rovira, Gràcia" },
+          { name: "Barceloneta Beach & Passeig Marítim", desc: "Central city beach at the end of La Barceloneta neighbourhood — 1.1km of free sand and Mediterranean sun. Walk the Passeig Marítim waterfront promenade for 4km to the Port Olímpic, lined with public sculpture.", icon: "🏖️", duration: "3 hrs", cost: 0, lat: 41.3795, lng: 2.1919, type: "nature", address: "Barceloneta Beach, La Barceloneta" },
+          { name: "El Born — Carrer del Parlament & Passeig del Born", desc: "El Born's best streets are Carrer del Parlament and Passeig del Born — medieval buildings housing craft beer bars, flamenco music shops and concept stores. Wander freely; grab a €3 vermouth at one of the terrace bars.", icon: "🍺", duration: "2 hrs", cost: 8, lat: 41.3857, lng: 2.1832, type: "entertainment", address: "Passeig del Born, El Born" },
+          { name: "Park Güell (Free Outer Zone), Carrer d'Olot", desc: "The forest paths, porticoed viaducts and terraced gardens of Park Güell's outer zone are free. Only the Monumental Zone (the mosaic terrace area) costs €10 — book it online. The views of Barcelona from the free zone are excellent.", icon: "🌿", duration: "2 hrs", cost: 0, lat: 41.4145, lng: 2.1527, type: "nature", address: "Carrer d'Olot, Gràcia", bookingUrl: "https://www.parkguell.barcelona/en/plan-your-visit/tickets" }
+        ],
+        food: 14, transport: 5,
+        tip: "💡 <strong>Beach hack:</strong> The beaches north of Barceloneta — Mar Bella and Nova Icaria — are longer, less crowded and have the same free Mediterranean water."
+      },
+      {
+        theme: "Montserrat & Mercat Sant Antoni",
+        activities: [
+          { name: "Montserrat — FGC Train from Plaça Espanya", desc: "Take the R5 FGC train from Plaça Espanya (hourly, €18 return incl. rack railway) up to the jagged mountain monastery. Ride the Sant Joan funicular to the summit cross (€7 extra) for vertiginous views above the clouds.", icon: "⛰️", duration: "5 hrs", cost: 20, lat: 41.5932, lng: 1.8339, type: "nature", address: "Plaça Espanya FGC Station", bookingUrl: "https://www.fgc.cat/en/viajes/montserrat/" },
+          { name: "Mercat de Sant Antoni, Carrer del Comte d'Urgell", desc: "A beautifully restored 1882 iron market at Carrer del Comte d'Urgell 1 — less touristy and cheaper than La Boqueria. The Sunday morning book and vintage market surrounding the building is free to browse.", icon: "🛒", duration: "1.5 hrs", cost: 6, lat: 41.3782, lng: 2.1631, type: "shopping", address: "Carrer del Comte d'Urgell 1, Eixample", bookingUrl: "https://www.mercatdesantantoni.com/en" }
+        ],
+        food: 16, transport: 10,
+        tip: "💡 <strong>Mercat tip:</strong> Sant Antoni's indoor food stalls on weekday mornings sell the same quality produce as Boqueria at 30–40% lower prices. Stall #37 has the best jamón ibérico."
+      }
+    ]
+  },
+
+  // ─────────────────────────────────────────────────────────────────
+  // BALI
+  // ─────────────────────────────────────────────────────────────────
+  bali: {
+    name: "Bali", country: "Indonesia",
+    lat: -8.3405, lng: 115.0920,
+    currency: "USD", costIndex: 0.45,
+    days: [
+      {
+        theme: "Ubud — Rice Terraces & Arts Village",
+        activities: [
+          { name: "Tegallalang Rice Terraces, Jalan Raya Tegallalang", desc: "Cascading UNESCO-listed rice terraces along Jalan Raya Tegallalang, 10km north of Ubud. A small Rp10,000 conservation donation is requested at the entrance. Walk the lower paths for the most photogenic angles at golden hour (5–6pm).", icon: "🌾", duration: "2 hrs", cost: 2, lat: -8.4318, lng: 115.2793, type: "nature", address: "Jalan Raya Tegallalang, Gianyar Regency" },
+          { name: "Ubud Sacred Monkey Forest Sanctuary, Jalan Monkey Forest", desc: "Dense sacred forest and temple complex at Jalan Monkey Forest, Padangtegal — home to 700+ long-tailed macaques. Rp80,000 entry (~$5). Keep all food hidden and bags zipped — the monkeys are bold.", icon: "🐒", duration: "1.5 hrs", cost: 5, lat: -8.5186, lng: 115.2586, type: "nature", address: "Jalan Monkey Forest, Padangtegal, Ubud", bookingUrl: "https://www.monkeyforestubud.com/ticket-information/" },
+          { name: "Ubud Art Market (Pasar Seni), Jalan Raya Ubud", desc: "Two-storey market opposite the Royal Palace on Jalan Raya Ubud — the lower floor has the best prices for batik fabrics, wood carvings and silver jewellery. Bargain firmly; opening offers are typically 3× the fair price.", icon: "🧡", duration: "1 hr", cost: 5, lat: -8.5069, lng: 115.2625, type: "shopping", address: "Jalan Raya Ubud, Ubud" },
+          { name: "Kecak & Fire Dance, Uluwatu Temple", desc: "Spectacular Balinese ceremony performed at cliff-edge Pura Luhur Uluwatu daily at 6pm — 100 men chanting in unison around a fire dancer. Rp150,000 (~$10). Arrive 45 min early for a clifftop seat with sunset behind the temple.", icon: "🔥", duration: "2 hrs", cost: 10, lat: -8.8291, lng: 115.0849, type: "culture", address: "Pura Luhur Uluwatu, Jalan Raya Uluwatu" }
+        ],
+        food: 7, transport: 5,
+        tip: "💡 <strong>Scooter hire:</strong> Renting a scooter in Ubud costs Rp70,000–100,000/day (~$5–6) and unlocks the entire region. Most guesthouses can arrange one — you'll need an international licence."
+      },
+      {
+        theme: "Temples & Spiritual Bali",
+        activities: [
+          { name: "Pura Tirta Empul, Jalan Tirta", desc: "Sacred spring temple at Jalan Tirta, Tampaksiring — Balinese Hindus bathe in the 30+ holy spring spouts in purification rituals. Rp30,000 entry (~$2). Observe respectfully from the outer courtyard or join the ritual with a guide.", icon: "💧", duration: "2 hrs", cost: 2, lat: -8.4156, lng: 115.3150, type: "culture", address: "Jalan Tirta, Tampaksiring" },
+          { name: "Pura Tanah Lot, Jalan Tanah Lot", desc: "Iconic sea temple on a rock stack at Jalan Tanah Lot, Tabanan — surrounded by crashing waves at high tide and walkable from the beach at low tide. Most atmospheric at sunset (around 6pm). Small donation for the outer grounds.", icon: "🌅", duration: "2.5 hrs", cost: 3, lat: -8.6213, lng: 115.0868, type: "landmark", address: "Jalan Tanah Lot, Tabanan Regency", bookingUrl: "https://www.tanahlot.id/tiket/" },
+          { name: "Jatiluwih UNESCO Rice Terraces", desc: "Far more expansive than Tegallalang — the sweeping terraced landscape at Jatiluwih village in Tabanan covers 600+ hectares and is a working farming landscape. Rp40,000 entry. Walk the main ridge path for the best views.", icon: "🌿", duration: "2 hrs", cost: 3, lat: -8.3685, lng: 115.1281, type: "nature", address: "Jatiluwih Village, Tabanan Regency" }
+        ],
+        food: 7, transport: 6,
+        tip: "💡 <strong>Temple etiquette:</strong> Always wear a sarong and sash when entering Balinese temples. Most temples rent them for free or Rp5,000 — or bring your own from the Ubud market."
+      },
+      {
+        theme: "Seminyak, Kuta & Uluwatu Coast",
+        activities: [
+          { name: "Seminyak Beach & Petitenget Road", desc: "Bali's most stylish beach strip along Petitenget Road and Jalan Kayu Aya in Seminyak — free to access, best at sunset (around 6:30pm). Buy a Rp25,000 ($1.50) young coconut from a beach vendor rather than €12 cocktails at the beach clubs.", icon: "🌴", duration: "2 hrs", cost: 0, lat: -8.6904, lng: 115.1565, type: "nature", address: "Petitenget Road, Seminyak" },
+          { name: "Surf Lesson, Kuta Beach", desc: "Kuta Beach on Jalan Pantai Kuta is Bali's original surf break — the gentlest and most forgiving for beginners. Group lessons with board and rash vest from Rp200,000 ($12). Dozens of schools operate directly from the beach.", icon: "🏄", duration: "2 hrs", cost: 12, lat: -8.7199, lng: 115.1683, type: "sport", address: "Jalan Pantai Kuta, Kuta" },
+          { name: "Warung Mak Beng, Jalan Hang Tuah", desc: "Legendary no-choice Balinese seafood warung at Jalan Hang Tuah 45 in Sanur — since 1941. You get grilled fish, soup, sambal and rice for Rp65,000 ($4). There's always a queue; it moves fast and it's absolutely worth it.", icon: "🍱", duration: "1 hr", cost: 4, lat: -8.7015, lng: 115.2628, type: "food", address: "Jalan Hang Tuah 45, Sanur" },
+          { name: "Uluwatu Cliff Walk, Jalan Raya Uluwatu", desc: "The dramatic limestone cliff walk along Jalan Raya Uluwatu south of the main temple — free coastal paths with views of surf breaking far below. Warungs serving cold Bintang beer (Rp30,000) dot the clifftop trail.", icon: "🏔️", duration: "1.5 hrs", cost: 0, lat: -8.8295, lng: 115.0849, type: "nature", address: "Jalan Raya Uluwatu, Pecatu" }
+        ],
+        food: 7, transport: 5,
+        tip: "💡 <strong>Avoid tourist trap markup:</strong> Restaurants on Legian Street and Kuta Square charge 3–5× warung prices for identical food. Walk one or two streets back and you'll find the same dishes for a quarter of the cost."
+      }
+    ]
+  }
+};
+
+// Fallback for unknown destinations
+function generateFallback(destination, days) {
+  const templates = [
+    {
+      theme: "Historic Centre & Free Sights",
+      baseActivities: [
+        { name: `${destination} Old Town Walk`, desc: `Wander the historic streets of central ${destination} — the best way to get oriented and discover hidden gems for free.`, icon: "🏛️", cost: 0, duration: "2 hrs", type: "culture" },
+        { name: "Main Cathedral / Temple", desc: `The city's most iconic religious monument. Architecture and history combined — typically free to enter or very low cost.`, icon: "⛪", cost: 5, duration: "1.5 hrs", type: "culture" },
+        { name: "Central Market", desc: `Local food market where you can try authentic regional specialties at street-food prices. Go hungry.`, icon: "🥘", cost: 8, duration: "1.5 hrs", type: "food" },
+        { name: "City Viewpoint", desc: `Every great travel city has a hilltop or tower with panoramic views. Free or low-cost and always worth the walk.`, icon: "🌆", cost: 3, duration: "1 hr", type: "landmark" }
+      ],
+      food: 15, transport: 5
+    },
+    {
+      theme: "Local Neighbourhoods & Parks",
+      baseActivities: [
+        { name: "Bohemian Arts Quarter", desc: `The creative district with street art, independent cafés and free galleries. Best explored on foot in the afternoon.`, icon: "🎨", cost: 0, duration: "2 hrs", type: "culture" },
+        { name: "City Botanical Garden", desc: `Peaceful gardens away from tourist crowds — excellent for a slow morning walk. Usually free or minimal entry.`, icon: "🌿", cost: 2, duration: "2 hrs", type: "nature" },
+        { name: "Street Food Evening Tour", desc: `Skip restaurant menus and hit the evening street food scene. Local budget dinner costs a fraction of tourist restaurants.`, icon: "🌮", cost: 9, duration: "2 hrs", type: "food" }
+      ],
+      food: 14, transport: 5
+    },
+    {
+      theme: "Day Trip & Markets",
+      baseActivities: [
+        { name: "Weekend Flea / Craft Market", desc: `Local markets are the best budget activity — free to browse, great for cheap souvenirs and authentic street food.`, icon: "🛒", cost: 6, duration: "2.5 hrs", type: "shopping" },
+        { name: "Riverside or Waterfront Walk", desc: `Most great cities have a scenic riverbank or waterfront. Rent a bike or walk for free sunset views.`, icon: "🚲", cost: 4, duration: "1.5 hrs", type: "nature" },
+        { name: "Museum Free Day Visit", desc: `Most cities have at least one major museum with free entry on certain days or times. Check locally.`, icon: "🖼️", cost: 0, duration: "2.5 hrs", type: "culture" }
+      ],
+      food: 15, transport: 7
+    }
+  ];
+
+  const result = [];
+  for (let i = 0; i < days; i++) {
+    const template = templates[i % templates.length];
+    // Adjust coordinates slightly around a notional centre
+    const dayActs = template.baseActivities.map((a, j) => ({
+      ...a,
+      lat: null, lng: null // will be geocoded from destination
+    }));
+    result.push({ ...template, activities: dayActs });
+  }
+  return result;
+}
+
+// ──────────────────────────────────────────────
+// DAY COLORS
+// ──────────────────────────────────────────────
+const DAY_COLORS = [
+  '#C8633A','#2D4A3E','#D4A847','#6B4C9A',
+  '#2B7A8A','#A84C5A','#4A7C59','#8B5E3C'
+];
+
+// ──────────────────────────────────────────────
+// MAP SETUP
+// ──────────────────────────────────────────────
+let map = null;
+let markersLayer = null;
+let routeLines = [];
+
+function initMap(lat, lng) {
+  if (!map) {
+    map = L.map('map', { zoomControl: true }).setView([lat, lng], 13);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+      attribution: '© OpenStreetMap contributors, © CARTO',
+      maxZoom: 18
+    }).addTo(map);
+  } else {
+    map.setView([lat, lng], 13);
+  }
+  if (markersLayer) { map.removeLayer(markersLayer); }
+  markersLayer = L.layerGroup().addTo(map);
+  routeLines.forEach(l => map.removeLayer(l));
+  routeLines = [];
+}
+
+function addMarkers(allActivities, dayIndex, color) {
+  const valid = allActivities.filter(a => a.lat && a.lng);
+  valid.forEach((act, i) => {
+    const markerHtml = `<div style="
+      width:30px;height:30px;border-radius:50% 50% 50% 0;
+      transform:rotate(-45deg);
+      background:${color};
+      border:2.5px solid white;
+      box-shadow:0 2px 8px rgba(0,0,0,0.25);
+      display:flex;align-items:center;justify-content:center;">
+      <span style="transform:rotate(45deg);font-size:12px;color:white;font-weight:700;">${i+1}</span>
+    </div>`;
+    const icon = L.divIcon({ html: markerHtml, className: '', iconSize: [30, 30], iconAnchor: [15, 30] });
+    const marker = L.marker([act.lat, act.lng], { icon })
+      .bindPopup(`
+        <div style="font-family:'DM Sans',sans-serif;min-width:160px">
+          <div style="font-size:1.2rem;margin-bottom:4px">${act.icon}</div>
+          <div style="font-weight:600;font-size:0.88rem;margin-bottom:3px">${act.name}</div>
+          <div style="font-size:0.75rem;color:#666;margin-bottom:6px">${act.desc.substring(0,80)}…</div>
+          <div style="display:flex;gap:8px;font-size:0.72rem;flex-wrap:wrap;align-items:center">
+            <span style="background:#f0f0f0;padding:2px 8px;border-radius:10px">⏱ ${act.duration}</span>
+            <span style="background:${act.cost===0?'#e8f4ee':'#fef0e8'};padding:2px 8px;border-radius:10px;color:${act.cost===0?'#2D4A3E':'#C8633A'}">
+              ${act.cost === 0 ? 'Free' : '$' + act.cost}
+            </span>
+            ${act.bookingUrl ? `<a href="${act.bookingUrl}" target="_blank" style="background:${act.cost > 0 ? '#2D4A3E' : '#e8f4ee'};color:${act.cost > 0 ? '#fff' : '#2D4A3E'};padding:2px 10px;border-radius:10px;text-decoration:none;font-weight:600">${act.cost > 0 ? '🎟 Book' : 'ℹ️ Info'}</a>` : ''}
+          </div>
+        </div>
+      `, { maxWidth: 260 })
+      .addTo(markersLayer);
+  });
+
+  // Draw route lines
+  if (valid.length > 1) {
+    const latlngs = valid.map(a => [a.lat, a.lng]);
+    const line = L.polyline(latlngs, {
+      color, weight: 2, opacity: 0.5, dashArray: '5, 8'
+    }).addTo(map);
+    routeLines.push(line);
+  }
+}
+
+function fitMapToAllMarkers() {
+  if (!markersLayer) return;
+  const bounds = [];
+  markersLayer.eachLayer(l => {
+    if (l.getLatLng) bounds.push(l.getLatLng());
+  });
+  if (bounds.length > 1) map.fitBounds(L.latLngBounds(bounds), { padding: [30, 30] });
+}
+
+// ──────────────────────────────────────────────
+// ACTIVITY CLICK → MAP PAN
+// ──────────────────────────────────────────────
+function highlightActivity(lat, lng, name) {
+  if (!map || !lat) return;
+  map.flyTo([lat, lng], 15, { duration: 1 });
+  markersLayer.eachLayer(layer => {
+    if (layer.getPopup && layer.getLatLng) {
+      const ll = layer.getLatLng();
+      if (Math.abs(ll.lat - lat) < 0.0001 && Math.abs(ll.lng - lng) < 0.0001) {
+        layer.openPopup();
+      }
+    }
+  });
+}
+
+// ──────────────────────────────────────────────
+// MAIN GENERATION
+// ──────────────────────────────────────────────
+function startGeneration() {
+  const dest = document.getElementById('destInput').value.trim();
+  const days = parseInt(document.getElementById('daysInput').value) || 3;
+  if (!dest) { document.getElementById('destInput').focus(); return; }
+
+  const loadingOverlay = document.getElementById('loadingOverlay');
+  const loaderBar = document.getElementById('loaderBar');
+  const loadingText = document.getElementById('loadingText');
+
+  const loadingMessages = [
+    'Scanning local attractions…',
+    'Optimising your budget…',
+    'Plotting routes on the map…',
+    'Adding local food tips…',
+    'Almost ready…'
+  ];
+
+  let msgIdx = 0;
+  loadingOverlay.classList.add('visible');
+  loaderBar.style.animation = 'none';
+  loaderBar.offsetHeight; // reflow
+  loaderBar.style.animation = 'loadProgress 2.2s ease forwards';
+  loadingText.textContent = loadingMessages[0];
+
+  const msgInterval = setInterval(() => {
+    msgIdx = (msgIdx + 1) % loadingMessages.length;
+    loadingText.textContent = loadingMessages[msgIdx];
+  }, 500);
+
+  setTimeout(() => {
+    clearInterval(msgInterval);
+    loadingOverlay.classList.remove('visible');
+    generatePlan(dest, days);
+  }, 2400);
+}
+
+function generatePlan(destRaw, requestedDays) {
+  const key = destRaw.toLowerCase().replace(/[\s,]+/g, '');
+  const destKey = Object.keys(DESTINATIONS).find(k => key.includes(k) || k.includes(key.substring(0,5)));
+  const destData = destKey ? DESTINATIONS[destKey] : null;
+
+  let lat, lng, displayName, country;
+  let dayPlans;
+  let availableDays = null;
+
+  if (destData) {
+    lat = destData.lat; lng = destData.lng;
+    displayName = destData.name; country = destData.country;
+    // Cap to available days — no repeating the same schedule
+    availableDays = destData.days.length;
+    const actualDays = Math.min(requestedDays, availableDays);
+    dayPlans = destData.days.slice(0, actualDays);
+  } else {
+    // Fallback with simulated coords (approximation)
+    lat = 20 + Math.random() * 30; lng = 10 + Math.random() * 100;
+    displayName = destRaw.split(',')[0].trim();
+    country = destRaw.includes(',') ? destRaw.split(',').slice(1).join(',').trim() : '';
+    const actualDays = requestedDays;
+    const fallbackPlans = generateFallback(displayName, requestedDays);
+    dayPlans = fallbackPlans;
+    // Assign approximate coords around map centre for fallback activities
+    dayPlans.forEach((day, di) => {
+      day.activities.forEach((act, ai) => {
+        act.lat = lat + (di * 0.01) + (ai * 0.005);
+        act.lng = lng + (di * 0.01) + (ai * 0.005);
+      });
+    });
+  }
+
+  // ── BUDGET CALC ──
+  let totalAttr = 0, totalFood = 0, totalTransport = 0;
+  const dayBudgets = dayPlans.map(day => {
+    const attrCost = day.activities.reduce((s, a) => s + a.cost, 0);
+    totalAttr += attrCost;
+    totalFood += day.food;
+    totalTransport += day.transport;
+    return attrCost + day.food + day.transport;
+  });
+  const totalBudget = totalAttr + totalFood + totalTransport;
+  const typicalMultiplier = 2.1;
+  const typicalTotal = Math.round(totalBudget * typicalMultiplier);
+  const savings = typicalTotal - totalBudget;
+  const savingsPct = Math.round((savings / typicalTotal) * 100);
+
+  // ── RENDER ──
+  document.getElementById('destSpan').textContent = displayName + (country ? `, ${country}` : '');
+  const displayDays = dayPlans.length;
+  document.getElementById('metaDays').textContent = `📅 ${displayDays} day${displayDays !== 1 ? 's' : ''}`;
+  if (destData && requestedDays > availableDays) {
+    document.getElementById('metaDays').title = `We have ${availableDays} unique day itineraries for ${displayName}. Showing all available days.`;
+    document.getElementById('metaDays').textContent += ` (max for ${displayName})`;
+  }
+  document.getElementById('metaBudget').textContent = `💰 $${totalBudget} total`;
+  document.getElementById('budgetTotal').textContent = `$${totalBudget}`;
+  document.getElementById('savingsAmt').textContent = `$${savings}`;
+  document.getElementById('bAttr').textContent = `$${totalAttr}`;
+  document.getElementById('bFood').textContent = `$${totalFood}`;
+  document.getElementById('bTransport').textContent = `$${totalTransport}`;
+  document.getElementById('savingsPct').textContent = `${savingsPct}% savings`;
+  setTimeout(() => {
+    document.getElementById('savingsFill').style.width = `${savingsPct}%`;
+  }, 600);
+
+  // ── MAP ──
+  initMap(lat, lng);
+  const legendEl = document.getElementById('dayLegend');
+  legendEl.innerHTML = '';
+  let totalMarkers = 0;
+
+  // ── ITINERARY CARDS ──
+  const section = document.getElementById('itinerarySection');
+  section.innerHTML = '';
+
+  dayPlans.forEach((day, di) => {
+    const color = DAY_COLORS[di % DAY_COLORS.length];
+    const dayNum = di + 1;
+    const dayTotal = dayBudgets[di];
+
+    // Map markers
+    addMarkers(day.activities, di, color);
+    totalMarkers += day.activities.filter(a => a.lat).length;
+
+    // Legend item
+    const li = document.createElement('div');
+    li.className = 'legend-item';
+    li.innerHTML = `<div class="legend-dot" style="background:${color}"></div>Day ${dayNum}`;
+    li.onclick = () => {
+      const validActs = day.activities.filter(a => a.lat);
+      if (validActs.length) map.flyTo([validActs[0].lat, validActs[0].lng], 14);
+    };
+    legendEl.appendChild(li);
+
+    // Day card
+    const card = document.createElement('div');
+    card.className = 'day-card' + (di === 0 ? ' open' : '');
+    card.style.animationDelay = `${di * 0.1}s`;
+
+    const tipMessages = [
+      `💡 <strong>Budget tip:</strong> Free activities first, paid ones later — you can always skip if over budget.`,
+      `💡 <strong>Save on food:</strong> Eat lunch at local markets where locals go, not tourist restaurants near sights.`,
+      `💡 <strong>Transport hack:</strong> Day transport passes often cost less than individual tickets if you're moving around a lot.`,
+      `💡 <strong>Skip the tour:</strong> Self-guided walks with a free app are often better than paid tours — and totally free.`,
+      `💡 <strong>Golden hour:</strong> Most sights are best (and less busy) in early morning or evening — align your day to this.`
+    ];
+
+    const activityHTML = day.activities.map((act, ai) => {
+      let bookBtn = '';
+      if (act.bookingUrl) {
+        if (act.cost > 0) {
+          bookBtn = `<a class="btn-book" href="${act.bookingUrl}" target="_blank" rel="noopener">🎟 Book Ticket</a>`;
+        } else {
+          bookBtn = `<a class="btn-book btn-book-free" href="${act.bookingUrl}" target="_blank" rel="noopener">ℹ️ More Info</a>`;
+        }
+      } else if (act.cost === 0) {
+        bookBtn = `<span class="btn-book btn-book-free" style="cursor:default">✓ Free Entry</span>`;
+      }
+      return `
+      <div class="activity-item" onclick="highlightActivity(${act.lat}, ${act.lng}, '${act.name.replace(/'/g,"\\'")}')">
+        <div class="activity-icon" style="background:${color}20">${act.icon}</div>
+        <div>
+          <div class="activity-name">${act.name}</div>
+          ${act.address ? `<div class="activity-address">📍 ${act.address}</div>` : ''}
+          <div class="activity-desc">${act.desc}</div>
+          <div class="activity-tags">
+            <span class="activity-tag tag-duration">⏱ ${act.duration}</span>
+            <span class="activity-tag ${act.cost === 0 ? 'tag-free' : 'tag-paid'}">${act.cost === 0 ? '✓ Free' : `~$${act.cost}`}</span>
+          </div>
+        </div>
+        <div class="activity-cost-col">
+          <div class="activity-cost ${act.cost === 0 ? 'free' : ''}">${act.cost === 0 ? 'Free' : `$${act.cost}`}</div>
+          ${bookBtn}
+        </div>
+      </div>
+    `}).join('');
+
+    card.innerHTML = `
+      <div class="day-header" onclick="toggleDay(this)">
+        <div class="day-header-left">
+          <div class="day-number" style="background:${color}">D${dayNum}</div>
+          <div>
+            <div class="day-info-title">Day ${dayNum} — ${day.theme}</div>
+            <div class="day-info-sub">
+              <span>🎟️ $${day.activities.reduce((s,a)=>s+a.cost,0)} attractions</span>
+              <span>🍜 $${day.food} food</span>
+              <span>🚌 $${day.transport} transport</span>
+            </div>
+          </div>
+        </div>
+        <div class="day-header-right">
+          <div class="day-cost-badge">$${dayTotal} / day</div>
+          <svg class="chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M5 8l5 5 5-5"/>
+          </svg>
+        </div>
+      </div>
+      <div class="day-body">
+        <div class="activity-list">${activityHTML}</div>
+        <div class="tips-banner">${day.tip || tipMessages[di % tipMessages.length]}</div>
+      </div>
+    `;
+    section.appendChild(card);
+  });
+
+  document.getElementById('mapPointCount').textContent = `${totalMarkers} locations`;
+  fitMapToAllMarkers();
+
+  const results = document.getElementById('results');
+  results.style.display = 'none';
+  results.classList.remove('visible');
+  results.style.display = '';
+  setTimeout(() => results.classList.add('visible'), 10);
+
+  results.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function toggleDay(header) {
+  const card = header.closest('.day-card');
+  card.classList.toggle('open');
+}
+
+// Allow Enter key to trigger generation
+document.getElementById('destInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') startGeneration();
+});
+document.getElementById('daysInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') startGeneration();
+});
+</script>
+
+<!-- ── FEEDBACK FOOTER ── -->
+<div style="
+  text-align: center;
+  padding: 48px 20px 56px;
+  border-top: 1px solid var(--border);
+  margin-top: 20px;
+">
+  <p style="
+    font-size: 0.8rem;
+    color: var(--ink-muted);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    font-weight: 600;
+    margin-bottom: 16px;
+  ">Help us improve Roam</p>
+  <a
+    href="https://forms.gle/HGstSi8iqWoys3Mv9"
+    target="_blank"
+    rel="noopener"
+    style="
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 32px;
+      background: var(--forest);
+      color: #fff;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.92rem;
+      font-weight: 600;
+      border-radius: var(--radius-sm);
+      text-decoration: none;
+      box-shadow: 0 4px 16px rgba(45,74,62,0.28);
+      transition: background 0.2s, transform 0.15s, box-shadow 0.2s;
+    "
+    onmouseover="this.style.background='#3D6456';this.style.transform='translateY(-1px)';this.style.boxShadow='0 6px 20px rgba(45,74,62,0.38)'"
+    onmouseout="this.style.background='#2D4A3E';this.style.transform='translateY(0)';this.style.boxShadow='0 4px 16px rgba(45,74,62,0.28)'"
+  >
+    ✍️ Please fill out this form to give us feedback, thanks!
+  </a>
+</div>
+
+</body>
+</html>
